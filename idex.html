@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JJK Legends 2D - Tr0ll_Game</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Arial Black', sans-serif; user-select: none; }
+    body {
+      background: #080000; color: #fff; height: 100vh; overflow: hidden;
+      display: flex; flex-direction: column; justify-content: space-between;
+      position: relative; border: 2px solid #ff1a1a; touch-action: none;
+    }
+
+    .sky-bg {
+      position: absolute; inset: 0; z-index: 0;
+      background: radial-gradient(circle at 50% 35%, #5c0000 0%, #1a0000 60%, #050000 100%);
+      transition: 0.5s;
+    }
+    body.domain-mode .sky-bg { background: radial-gradient(circle at 50% 35%, #ff1a1a 0%, #3a0000 55%, #000 100%); }
+
+    .cyber-torii {
+      position: absolute; top: 18%; left: 50%; transform: translateX(-50%);
+      width: 220px; height: 150px; z-index: 1; opacity: 0.4; pointer-events: none;
+    }
+    .torii-top { width: 100%; height: 14px; background: #ff1a1a; box-shadow: 0 0 20px #ff0000; }
+    .torii-sub { width: 80%; height: 8px; background: #ff1a1a; margin: 12px auto 0; }
+    .torii-pillars { display: flex; justify-content: space-between; width: 70%; height: 115px; margin: -8px auto 0; }
+    .pillar { width: 12px; height: 100%; background: #ff1a1a; }
+
+    /* Cinématique façon Gojo */
+    .cutscene {
+      position: absolute; inset: 0; background: #000; z-index: 30;
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 15px; border: 4px solid #ff1a1a;
+    }
+    .cutscene.show { display: flex; animation: flashIn 0.3s ease-out; }
+    .cutscene-eyes { font-size: 55px; filter: drop-shadow(0 0 20px #ff0000); }
+    .mudra-text { font-size: 13px; color: #ff4d4d; margin-top: 8px; letter-spacing: 2px; }
+    .domain-jp { font-size: 24px; color: #fff; text-shadow: 0 0 15px #ff0000; margin-top: 10px; }
+    .domain-fr { font-size: 13px; background: #ff1a1a; color: #fff; padding: 6px 10px; margin-top: 8px; }
+
+    /* HUD Supérieur */
+    .top-hud { position: relative; z-index: 5; padding: 8px; }
+    .enemy-hud { background: rgba(0,0,0,0.75); border-left: 4px solid #a64dff; padding: 6px 10px; border-radius: 4px; }
+    .hud-info { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 4px; }
+    #scanLabel { color: #ff4d4d; }
+    .bar-bg { width: 100%; height: 8px; background: #222; border-radius: 4px; overflow: hidden; border: 1px solid #555; }
+    .bar-fill { height: 100%; transition: width 0.25s; }
+    .enemy-hp { width: 100%; background: linear-gradient(90deg, #7a00cc, #cc66ff); }
+    .twitch-ticker {
+      margin-top: 5px; background: rgba(255, 0, 0, 0.25); border: 1px solid #ff1a1a;
+      font-size: 10px; padding: 4px 8px; border-radius: 4px; font-family: monospace;
+    }
+
+    /* Arène & Swipe */
+    .battlefield {
+      position: relative; flex-grow: 1; z-index: 3;
+      display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+      padding: 5px 0;
+    }
+    .enemy-sprite { text-align: center; margin-top: 5px; }
+    .enemy-body { font-size: 62px; filter: drop-shadow(0 0 15px #a64dff); }
+    .enemy-alert { font-size: 13px; color: #ffeb3b; font-weight: bold; min-height: 18px; text-shadow: 0 0 8px #ff0000; }
+
+    .hit-effect {
+      position: absolute; top: 38%; left: 50%; transform: translate(-50%, -50%);
+      font-size: 32px; font-weight: bold; color: #ffeb3b; text-shadow: 0 0 15px #ff0000;
+      pointer-events: none; z-index: 10; text-align: center;
+    }
+
+    /* Ton vrai dessin Kitsune 2D */
+    .player-container {
+      position: relative; height: 175px; display: flex; align-items: flex-end; justify-content: center;
+      transition: transform 0.18s ease-out, opacity 0.15s;
+    }
+    .player-img {
+      height: 175px; object-fit: contain;
+      background: #fff; border-radius: 12px; padding: 2px;
+      box-shadow: 0 0 18px rgba(255, 26, 26, 0.9);
+    }
+
+    /* HUD Bas */
+    .bottom-hud { position: relative; z-index: 5; background: rgba(0,0,0,0.88); padding: 8px 10px 10px; border-top: 2px solid #ff1a1a; }
+    .player-bars { margin-bottom: 6px; }
+    .hp-row { display: flex; justify-content: space-between; align-items: center; font-size: 9px; margin-bottom: 3px; }
+    .vanish-ready { color: #00ffcc; font-weight: bold; }
+    .vanish-empty { color: #666; }
+    .player-hp { width: 100%; background: linear-gradient(90deg, #b30000, #ff3333); }
+    .ki-bar { height: 5px; margin-top: 3px; }
+    .ki-fill { width: 100%; background: #ffcc00; }
+
+    .domain-btn {
+      width: 100%; padding: 8px; margin-bottom: 6px; border-radius: 6px; border: 2px solid #555;
+      background: #222; color: #777; font-size: 11px; font-weight: bold;
+    }
+    .domain-btn.unlocked {
+      background: linear-gradient(90deg, #ff0000, #ff6600); color: #fff; border-color: #fff;
+      box-shadow: 0 0 20px #ff0000; animation: pulse 0.8s infinite; cursor: pointer;
+    }
+
+    .cards-deck { display: flex; justify-content: space-between; gap: 6px; }
+    .art-card {
+      flex: 1; height: 68px; border-radius: 8px; border: 2px solid #fff;
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      padding: 4px; cursor: pointer;
+    }
+    .strike { background: linear-gradient(180deg, #cc0000, #4d0000); }
+    .blast { background: linear-gradient(180deg, #cc9900, #4d3900); }
+    .special { background: linear-gradient(180deg, #0066cc, #002244); }
+    .quirk { background: linear-gradient(180deg, #009933, #003311); }
+    .card-cost { align-self: flex-start; background: #000; font-size: 9px; padding: 1px 4px; border-radius: 3px; }
+    .card-icon { font-size: 20px; }
+    .card-name { font-size: 9px; }
+
+    @keyframes pulse { 50% { transform: scale(1.03); } }
+    @keyframes flashIn { 0% { background: #fff; } 100% { background: #000; } }
+    @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+  </style>
+</head>
+<body>
+
+  <div class="sky-bg"></div>
+  <div class="cyber-torii">
+    <div class="torii-top"></div>
+    <div class="torii-sub"></div>
+    <div class="torii-pillars"><div class="pillar"></div><div class="pillar"></div></div>
+  </div>
+
+  <!-- Cinématique façon Gojo -->
+  <div class="cutscene" id="cutscene">
+    <div class="cutscene-eyes">🦊👁️✨</div>
+    <div class="mudra-text">🤘🎯 EXTENSION DU TERRITOIRE</div>
+    <div class="domain-jp">九尾の無限画面宮</div>
+    <div class="domain-fr">PALAIS ILLUSOIRE DU RENARD AUX MILLE ÉCRANS</div>
+  </div>
+
+  <!-- HUD Haut -->
+  <div class="top-hud">
+    <div class="enemy-hud">
+      <div class="hud-info"><span>FLÉAU RANG S</span> <span id="scanLabel">ANALYSE : 0%</span></div>
+      <div class="bar-bg"><div class="bar-fill enemy-hp" id="enemyHp"></div></div>
+    </div>
+    <div class="twitch-ticker" id="chatTicker">👆 Glisse (Swipe) sur l'écran pour esquiver ou foncer !</div>
+  </div>
+
+  <!-- Zone tactile de combat -->
+  <div class="battlefield" id="battlefield">
+    <div class="enemy-sprite" id="enemySprite">
+      <div class="enemy-body" id="enemyBody">👹</div>
+      <div class="enemy-alert" id="enemyAlert"></div>
+    </div>
+
+    <div class="hit-effect" id="hitEffect"></div>
+
+    <!-- Ton avatar 2D kitsune.png -->
+    <div class="player-container" id="playerContainer">
+      <img src="kitsune.png" class="player-img" alt="Tr0ll_Game">
+    </div>
+  </div>
+
+  <!-- HUD Bas -->
+  <div class="bottom-hud">
+    <div class="player-bars">
+      <div class="hp-row">
+        <span>TR0LL_GAME</span>
+        <span id="vanishStatus" class="vanish-ready">⚡ ESQUIVE PRÊTE (SWIPE ⬅️➡️)</span>
+        <span id="kiText">KI: 100</span>
+      </div>
+      <div class="bar-bg"><div class="bar-fill player-hp" id="playerHp"></div></div>
+      <div class="bar-bg ki-bar"><div class="bar-fill ki-fill" id="kiBar"></div></div>
+    </div>
+
+    <button class="domain-btn" id="domainBtn" disabled>🔒 TERRITOIRE (0%)</button>
+
+    <div class="cards-deck">
+      <div class="art-card strike" onclick="utiliserCarte('strike')">
+        <div class="card-cost">20</div><div class="card-icon">⚔️</div><div class="card-name">STRIKE</div>
+      </div>
+      <div class="art-card blast" onclick="utiliserCarte('blast')">
+        <div class="card-cost">20</div><div class="card-icon">🔥</div><div class="card-name">BLAST</div>
+      </div>
+      <div class="art-card special" onclick="utiliserCarte('scan')">
+        <div class="card-cost">30</div><div class="card-icon">🎯</div><div class="card-name">ANALYSE</div>
+      </div>
+      <div class="art-card quirk" onclick="utiliserCarte('twitch')">
+        <div class="card-cost">15</div><div class="card-icon">📺</div><div class="card-name">TCHAT</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let playerHp = 100;
+    let enemyHp = 100;
+    let ki = 100;
+    let scan = 0;
+    let vanishReady = true;
+    let enemyAttacking = false;
+
+    const twitchMalus = [
+      "🌀 Contrôles inversés !",
+      "🪐 Gravité x3 imposée !",
+      "🦊 Clones Kitsune déployés !",
+      "🔒 Esquive ennemie bloquée !"
+    ];
+
+    setInterval(() => {
+      if (ki < 100) { ki = Math.min(100, ki + 5); majBars(); }
+    }, 500);
+
+    setInterval(() => {
+      if (enemyHp <= 0 || playerHp <= 0 || enemyAttacking) return;
+      enemyAttacking = true;
+      const alertBox = document.getElementById("enemyAlert");
+      alertBox.innerText = "⚠️ ATTAQUE ENNEMIE ! (SWIPE ⬅️➡️)";
+
+      setTimeout(() => {
+        if (enemyAttacking && enemyHp > 0) {
+          enemyAttacking = false;
+          alertBox.innerText = "";
+          playerHp = Math.max(0, playerHp - 25);
+          effetImpact("💢 TOUCHÉ ! -25 PV", 0);
+          if (playerHp === 0) document.getElementById("chatTicker").innerText = "💀 K.O. ! Recharge la page pour rejouer.";
+          majBars();
+        }
+      }, 1600);
+    }, 4500);
+
+    function majBars() {
+      document.getElementById("playerHp").style.width = playerHp + "%";
+      document.getElementById("enemyHp").style.width = enemyHp + "%";
+      document.getElementById("kiBar").style.width = ki + "%";
+      document.getElementById("kiText").innerText = "KI: " + ki;
+      document.getElementById("scanLabel").innerText = "ANALYSE : " + scan + "%";
+
+      const vText = document.getElementById("vanishStatus");
+      if (vanishReady) {
+        vText.innerText = "⚡ ESQUIVE PRÊTE (SWIPE ⬅️➡️)";
+        vText.className = "vanish-ready";
+      } else {
+        vText.innerText = "⏳ RECHARGE ESQUIVE...";
+        vText.className = "vanish-empty";
+      }
+
+      const btn = document.getElementById("domainBtn");
+      if (scan >= 100) {
+        btn.disabled = false;
+        btn.classList.add("unlocked");
+        btn.innerText = "⚡ EXTENSION DU TERRITOIRE PRÊTE ⚡";
+      } else {
+        btn.disabled = true;
+        btn.classList.remove("unlocked");
+        btn.innerText = `🔒 TERRITOIRE (${scan}%)`;
+      }
+    }
+
+    function effetImpact(texte, degats) {
+      const hit = document.getElementById("hitEffect");
+      const enemy = document.getElementById("enemySprite");
+      hit.innerText = texte;
+      if (degats > 0) enemy.style.animation = "shake 0.25s";
+      setTimeout(() => { hit.innerText = ""; enemy.style.animation = ""; }, 450);
+
+      enemyHp = Math.max(0, enemyHp - degats);
+      if (enemyHp === 0) {
+        document.getElementById("enemyBody").innerText = "💀";
+        document.getElementById("enemyAlert").innerText = "";
+        document.getElementById("chatTicker").innerText = "🏆 VICTOIRE ! Fléau éliminé !";
+      }
+    }
+
+    let touchStartX = 0, touchStartY = 0;
+    const battlefield = document.getElementById("battlefield");
+
+    battlefield.addEventListener("touchstart", e => {
+      touchStartX = e.changedTouches[0].screenX;
+      touchStartY = e.changedTouches[0].screenY;
+    });
+
+    battlefield.addEventListener("touchend", e => {
+      if (enemyHp <= 0 || playerHp <= 0) return;
+      let diffX = e.changedTouches[0].screenX - touchStartX;
+      let diffY = e.changedTouches[0].screenY - touchStartY;
+      const player = document.getElementById("playerContainer");
+
+      if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > 35) {
+        if (!vanishReady) return;
+        vanishReady = false;
+        const direction = diffX > 0 ? 75 : -75;
+        player.style.transform = `translateX(${direction}px)`;
+        player.style.opacity = "0.5";
+
+        if (enemyAttacking) {
+          enemyAttacking = false;
+          document.getElementById("enemyAlert").innerText = "";
+          scan = Math.min(100, scan + 25);
+          effetImpact("⚡ VANISH PERFECT ! +25%", 0);
+          document.getElementById("chatTicker").innerText = "📺 TCHAT : Esquive parfaite !";
+        } else {
+          effetImpact("💨 PAS DE CÔTÉ", 0);
+        }
+
+        setTimeout(() => { player.style.transform = "translateX(0)"; player.style.opacity = "1"; }, 220);
+        setTimeout(() => { vanishReady = true; majBars(); }, 2500);
+        majBars();
+      }
+      else if (diffY < -35) {
+        player.style.transform = "translateY(-55px) scale(1.1)";
+        scan = Math.min(100, scan + 10);
+        effetImpact("👊 DASH COMBO !", 5);
+        setTimeout(() => { player.style.transform = "translateY(0) scale(1)"; }, 220);
+        majBars();
+      }
+    });
+
+    function utiliserCarte(type) {
+      if (enemyHp === 0 || playerHp === 0) return;
+      const player = document.getElementById("playerContainer");
+      player.style.transform = "translateY(-20px)";
+      setTimeout(() => player.style.transform = "translateY(0)", 180);
+
+      if (type === "strike" && ki >= 20) {
+        ki -= 20; scan = Math.min(100, scan + 20);
+        effetImpact("⚔️ STRIKE ARTS !", 8);
+      } else if (type === "blast" && ki >= 20) {
+        ki -= 20; scan = Math.min(100, scan + 20);
+        effetImpact("🔥 BLAST KITSUNE !", 10);
+      } else if (type === "scan" && ki >= 30) {
+        ki -= 30; scan = Math.min(100, scan + 40);
+        effetImpact("🎯 ANALYSE +40% !", 5);
+        document.getElementById("chatTicker").innerText = "📺 TCHAT : Faiblesse du boss verrouillée !";
+      } else if (type === "twitch" && ki >= 15) {
+        ki -= 15; scan = Math.min(100, scan + 25);
+        const malus = twitchMalus[Math.floor(Math.random() * twitchMalus.length)];
+        effetImpact("👾 BUG TCHAT !", 6);
+        document.getElementById("chatTicker").innerText = "📺 VOTE DU TCHAT : " + malus;
+      }
+      majBars();
+    }
+
+    document.getElementById("domainBtn").addEventListener("click", function() {
+      if (scan < 100) return;
+      const cutscene = document.getElementById("cutscene");
+      cutscene.classList.add("show");
+      document.getElementById("chatTicker").innerText = "🦊 TR0LL_GAME : Palais Illusoire du Renard aux Mille Écrans !";
+
+      setTimeout(() => {
+        cutscene.classList.remove("show");
+        document.body.classList.add("domain-mode");
+        effetImpact("💥 AIMBOT CRITIQUE : -9999", 100);
+        scan = 0;
+        majBars();
+      }, 2400);
+    });
+  </script>
+</body>
+</html>
+
